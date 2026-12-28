@@ -333,9 +333,9 @@
             style="height: 80px; margin-bottom: 8px"
           />
 
-          <h1>🎁 2025 MEMBERS DAY</h1>
+          <h1>🎁 2026 MEMBERS DAY</h1>
           <div class="sub">
-            输入你的资料 → 选择商品 → 购物车 → 提交前确认订单
+            赶紧用你的星星积分来换礼物啦！！！
           </div>
         </div>
         <div class="pill">SUPER MODERN EDUCATION GROUP</div>
@@ -345,7 +345,7 @@
         <section class="card">
           <div class="section-title">
             <h2>👩‍🎓 学生资料</h2>
-            <span class="pill">必填：名字 / 年级(2025) / 积分</span>
+            <span class="pill">必填：名字 / 年级(2026) / 星星积分 / 照片</span>
           </div>
 
           <div class="row">
@@ -357,7 +357,7 @@
               />
             </div>
             <div>
-              <label>年级 / FORM（2025）</label>
+              <label>年级 / FORM（2026）</label>
               <select id="studentLevel"></select>
             </div>
           </div>
@@ -377,6 +377,12 @@
               <label>备注（可选）</label>
               <input id="studentNote" placeholder="例如：有需要才填…" />
             </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <label for="studentProof">上传星星书照片（请拍有 chop 的最后一页）</label>
+            <input id="studentProof" type="file" accept="image/jpeg,image/png,image/webp" disabled />
+            <div class="note">填写星星积分后上传，支持 JPG、PNG、WEBP，最大 5 MB。</div>
           </div>
 
           <div class="kpis">
@@ -467,8 +473,7 @@
     </dialog>
 
     <script>
-      const SCRIPT_URL =
-        "https://script.google.com/macros/s/AKfycbyRCK6_hyca0G0infc1wzprZyzLP0h-8hddLVAxaw_LzpsAv7ZpQzPWIrBbRYfOvskJ/exec";
+      const API_URL = "https://members-day-2026-admin.tisuper090.chatgpt.site";
 
       // ====== 1) 商品清单：你可以在这里修改（图片统一放 Desktop/images/） ======
       // 规则：index.html 在 Desktop；图片在 Desktop/images/
@@ -617,13 +622,16 @@
         },
       ];
 
+      // 今年的礼物由老师后台提供，不使用去年的礼物列表。
+      PRODUCTS.length = 0;
+
       // ====== 2) 年级/FORM（注明2025） ======
       const LEVELS_2025 = [
-        "2025｜Form 1",
-        "2025｜Form 2",
-        "2025｜Form 3",
-        "2025｜Form 4",
-        "2025｜Form 5",
+        "FORM 1",
+        "FORM 2",
+        "FORM 3",
+        "FORM 4",
+        "FORM 5",
       ];
 
       // ====== 3) 状态 ======
@@ -638,6 +646,7 @@
       const studentName = $("studentName");
       const studentLevel = $("studentLevel");
       const studentPoints = $("studentPoints");
+      const studentProof = $("studentProof");
       const studentNote = $("studentNote");
 
       const kpiAvailable = $("kpiAvailable");
@@ -680,8 +689,10 @@
       //
       function safeImg(src) {
         if (!src) return "";
+        if (src.startsWith(API_URL + "/api/shop/image?")) return src;
         return src.split("/").map(encodeURIComponent).join("/");
       }
+      function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
       function cartItems() {
         const items = [];
@@ -706,8 +717,10 @@
         const pts = getStudentPoints();
         if (!name) return { ok: false, msg: "请先填写学生名字。" };
         if (!studentLevel.value)
-          return { ok: false, msg: "请选择年级/FORM（2025）。" };
+          return { ok: false, msg: "请选择年级/FORM（2026）。" };
         if (pts <= 0) return { ok: false, msg: "积分分数需要大于 0。" };
+        if (!studentProof.files.length) return {ok:false,msg:'请上传星星书最后一页的照片。'};
+        if (studentProof.files[0].size > 5000000) return {ok:false,msg:'照片不能超过 5 MB。'};
         return { ok: true };
       }
 
@@ -730,6 +743,7 @@
 
       function renderProducts() {
         productList.innerHTML = "";
+        if (!PRODUCTS.length) productList.textContent = "礼物准备中，请稍后再来看看。";
         PRODUCTS.forEach((p) => {
           const card = document.createElement("div");
           card.className = "prod";
@@ -744,7 +758,7 @@
 
 
             <div style="flex:1">
-              <div class="name">${p.name}</div>
+              <div class="name">${escapeHtml(p.name)}</div>
               <div class="meta">
                 <span><b>${money(p.cost)}</b> pts</span>
               </div> 
@@ -827,7 +841,7 @@ ${
           row.className = "cart-item";
           row.innerHTML = `
           <div class="left">
-            <div><b>${it.name}</b></div>
+            <div><b>${escapeHtml(it.name)}</b></div>
             <div class="small">单价：${money(it.cost)} pts｜数量：${money(
             it.qty
           )}</div>
@@ -870,7 +884,7 @@ ${
       }
 
       // ====== storage ======
-      const STORAGE_KEY = "points_shop_2025_v1";
+      const STORAGE_KEY = "points_shop_2026_v1";
 
       function save() {
         const payload = {
@@ -898,6 +912,7 @@ ${
           studentName.value = payload.student?.name || "";
           studentLevel.value = payload.student?.level || LEVELS_2025[0];
           studentPoints.value = payload.student?.points ?? 0;
+          studentProof.disabled = getStudentPoints() <= 0;
           studentNote.value = payload.student?.note || "";
           state.cart = new Map(payload.cart || []);
           state.lastOrderText = payload.lastOrderText || "";
@@ -912,6 +927,8 @@ ${
         studentName.value = "";
         studentLevel.value = LEVELS_2025[0];
         studentPoints.value = "";
+        studentProof.value = "";
+        studentProof.disabled = true;
         studentNote.value = "";
         state.cart.clear();
         state.lastOrderText = "";
@@ -969,7 +986,7 @@ ${
         const spent = cartTotal();
         const rem = remainingPoints();
         confirmMeta.innerHTML = `
-        <b>${studentName.value.trim()}</b>（${studentLevel.value}）｜
+        <b>${escapeHtml(studentName.value.trim())}</b>（${studentLevel.value}）｜
         可用 <b>${money(getStudentPoints())}</b> pts｜
         本次兑换 <b>${money(spent)}</b> pts｜
         剩余 <b>${money(rem)}</b> pts
@@ -983,46 +1000,31 @@ ${
 
         const orderText = buildOrderText();
 
-        const payload = {
-          time: new Date().toLocaleString(),
-          name: studentName.value.trim(),
-          level: studentLevel.value,
-          points: getStudentPoints(),
-          note: studentNote.value.trim(),
-          spent: cartTotal(),
-          remaining: remainingPoints(),
-
-          // ⭐ 新增这一段（重点）
-          items: cartItems().map((it) => ({
-            name: it.name,
-            qty: it.qty,
-            cost: it.cost,
-            subtotal: it.subtotal,
-            option: "", // 以后你要记录口味/选项，我可以再帮你接
-          })),
-
-          orderText,
-        };
+        const validation = validateStudent();
+        if (!validation.ok || !cartItems().length || remainingPoints() < 0) { showToast(validation.msg || '请检查兑换清单。'); return; }
+        const payload = new FormData();
+        payload.set('name', studentName.value.trim());
+        payload.set('form', studentLevel.value);
+        payload.set('points', String(getStudentPoints()));
+        payload.set('note', studentNote.value.trim());
+        payload.set('items', JSON.stringify(cartItems().map(it => ({id: it.id, qty: it.qty}))));
+        payload.set('proof', studentProof.files[0]);
 
         try {
-          // ✅ 用表单格式送（不会触发 CORS 预检）
-          const formBody = new URLSearchParams(payload).toString();
-
-          const res = await fetch(SCRIPT_URL, {
+          btnSubmit.disabled = true;
+          const res = await fetch(API_URL + '/api/shop/orders', {
             method: "POST",
-            body: formBody,
-            // ❌ 不要 headers，不要 application/json
+            body: payload,
           });
 
-          const text = await res.text(); // 先拿文本
-          const result = JSON.parse(text); // 再转 JSON
+          const result = await res.json();
 
-          if (!result.ok) throw new Error(result.error || "提交失败");
+          if (!res.ok || !result.ok) throw new Error(result.error || "提交失败");
 
           state.lastOrderText = orderText;
           save();
           dlg.close();
-          showToast("✅ 已提交到 Google 表格！");
+          showToast("✅ 提交成功，老师已收到兑换资料！");
           btnCopy.disabled = false;
 
           state.cart.clear();
@@ -1030,6 +1032,8 @@ ${
         } catch (err) {
           console.error(err);
           showToast("❌ 提交失败：" + (err.message || err));
+        } finally {
+          btnSubmit.disabled = false;
         }
       });
 
@@ -1048,6 +1052,8 @@ ${
         el.addEventListener("input", () => renderKPIs());
         el.addEventListener("change", () => renderKPIs());
       });
+      studentPoints.addEventListener('input', () => { studentProof.disabled = getStudentPoints() <= 0; });
+      studentProof.addEventListener('change', renderKPIs);
 
       btnSave.addEventListener("click", save);
       btnLoad.addEventListener("click", load);
@@ -1057,6 +1063,10 @@ ${
       renderLevels();
       renderProducts();
       renderAll();
+      fetch(API_URL + '/api/shop/products').then(r => {if (!r.ok) throw Error('礼物读取失败'); return r.json()}).then(items => {
+        PRODUCTS.push(...items.map(p => ({id:p.id,name:p.name,cost:p.points,img:API_URL+'/api/shop/image?id='+encodeURIComponent(p.id)})));
+        renderProducts(); renderAll();
+      }).catch(() => { productList.textContent = '礼物暂时无法读取，请稍后刷新页面。'; });
     </script>
   </body>
 </html>

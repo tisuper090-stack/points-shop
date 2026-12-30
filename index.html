@@ -334,6 +334,7 @@
           />
 
           <h1>🎁 2026 MEMBERS DAY</h1>
+          <p style="line-height:1.7;max-width:720px;margin:10px 0;color:#eef3ff">亲爱的同学们，感谢你们在 2026 年一整年与老师们并肩作战！📚<br>谢谢你们认真完成功课、努力复习听写，也准时出席每一堂课。你们的每一份努力，老师都看在眼里！✨<br>现在，是时候把一整年累积的星星变成惊喜礼物啦！🎁</p>
           <div class="sub">
             赶紧用你的星星积分来换礼物啦！！！
           </div>
@@ -364,7 +365,7 @@
 
           <div class="row" style="margin-top: 12px">
             <div>
-              <label>积分分数</label>
+              <label>星星书积分</label>
               <input
                 id="studentPoints"
                 type="number"
@@ -374,20 +375,31 @@
               />
             </div>
             <div>
+              <label>PETS STORY 星星积分</label>
+              <input id="petsPoints" type="number" min="0" step="1" placeholder="例如：250" />
+            </div>
+          </div>
+          <div class="row" style="margin-top: 12px">
+            <div>
               <label>备注（可选）</label>
               <input id="studentNote" placeholder="例如：有需要才填…" />
             </div>
           </div>
 
           <div style="margin-top:12px">
-            <label for="studentProof">上传星星书照片（请拍有 chop 的最后一页）</label>
+            <label for="studentProof">📸 上传星星书照片：请拍有 chop 的最后一页</label>
             <input id="studentProof" type="file" accept="image/jpeg,image/png,image/webp" disabled />
             <div class="note">填写星星积分后上传，支持 JPG、PNG、WEBP，最大 5 MB。</div>
+          </div>
+          <div style="margin-top:12px">
+            <label for="petsProof">📱 上传 PETS STORY 星星积分截图：请拍下显示积分的画面</label>
+            <input id="petsProof" type="file" accept="image/jpeg,image/png,image/webp" />
+            <div class="note">请上传清晰的截图，支持 JPG、PNG、WEBP，最大 5 MB。</div>
           </div>
 
           <div class="kpis">
             <div class="kpi">
-              <div class="t">可用积分</div>
+              <div class="t">可用总积分（星星书 + PETS STORY 换算）</div>
               <div class="v ok" id="kpiAvailable">0</div>
             </div>
             <div class="kpi">
@@ -646,7 +658,9 @@
       const studentName = $("studentName");
       const studentLevel = $("studentLevel");
       const studentPoints = $("studentPoints");
+      const petsPoints = $("petsPoints");
       const studentProof = $("studentProof");
+      const petsProof = $("petsProof");
       const studentNote = $("studentNote");
 
       const kpiAvailable = $("kpiAvailable");
@@ -684,7 +698,8 @@
 
       function getStudentPoints() {
         const v = Number(studentPoints.value);
-        return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
+        const pets = Number(petsPoints.value);
+        return (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0) + Math.floor((Number.isFinite(pets) && pets >= 0 ? pets : 0) / 50);
       }
       //
       function safeImg(src) {
@@ -718,9 +733,12 @@
         if (!name) return { ok: false, msg: "请先填写学生名字。" };
         if (!studentLevel.value)
           return { ok: false, msg: "请选择年级/FORM（2026）。" };
-        if (pts <= 0) return { ok: false, msg: "积分分数需要大于 0。" };
+        if (studentPoints.value === '' || !Number.isSafeInteger(Number(studentPoints.value)) || Number(studentPoints.value) < 0 || (petsPoints.value !== '' && (!Number.isSafeInteger(Number(petsPoints.value)) || Number(petsPoints.value) < 0))) return {ok:false,msg:'请填写有效的非负整数积分。'};
+        if (pts <= 0) return { ok: false, msg: "总积分需要大于 0。" };
         if (!studentProof.files.length) return {ok:false,msg:'请上传星星书最后一页的照片。'};
         if (studentProof.files[0].size > 5000000) return {ok:false,msg:'照片不能超过 5 MB。'};
+        if (!petsProof.files.length) return {ok:false,msg:'请上传 PETS STORY 星星积分截图。'};
+        if (petsProof.files[0].size > 5000000) return {ok:false,msg:'PETS STORY 截图不能超过 5 MB。'};
         return { ok: true };
       }
 
@@ -891,7 +909,8 @@ ${
           student: {
             name: studentName.value.trim(),
             level: studentLevel.value,
-            points: getStudentPoints(),
+            points: Number(studentPoints.value),
+            petsPoints: Number(petsPoints.value),
             note: studentNote.value.trim(),
           },
           cart: Array.from(state.cart.entries()),
@@ -912,7 +931,8 @@ ${
           studentName.value = payload.student?.name || "";
           studentLevel.value = payload.student?.level || LEVELS_2025[0];
           studentPoints.value = payload.student?.points ?? 0;
-          studentProof.disabled = getStudentPoints() <= 0;
+          petsPoints.value = payload.student?.petsPoints ?? 0;
+          studentProof.disabled = studentPoints.value === '';
           studentNote.value = payload.student?.note || "";
           state.cart = new Map(payload.cart || []);
           state.lastOrderText = payload.lastOrderText || "";
@@ -927,7 +947,9 @@ ${
         studentName.value = "";
         studentLevel.value = LEVELS_2025[0];
         studentPoints.value = "";
+        petsPoints.value = "";
         studentProof.value = "";
+        petsProof.value = "";
         studentProof.disabled = true;
         studentNote.value = "";
         state.cart.clear();
@@ -952,7 +974,9 @@ ${
         lines.push("--- 积分兑换订单（2026）---");
         lines.push(`学生：${name}`);
         lines.push(`年级/FORM：${level}`);
-        lines.push(`积分：${pts} pts`);
+        lines.push(`星星书积分：${Number(studentPoints.value)} pts`);
+        lines.push(`PETS STORY 星星积分：${Number(petsPoints.value)}（换算 ${Math.floor(Number(petsPoints.value) / 50)} pts）`);
+        lines.push(`可用总积分：${pts} pts`);
         if (note) lines.push(`备注：${note}`);
         lines.push("");
         lines.push("【商品】");
@@ -1006,9 +1030,12 @@ ${
         payload.set('name', studentName.value.trim());
         payload.set('form', studentLevel.value);
         payload.set('points', String(getStudentPoints()));
+        payload.set('bookPoints', studentPoints.value);
+        payload.set('petsPoints', petsPoints.value || '0');
         payload.set('note', studentNote.value.trim());
         payload.set('items', JSON.stringify(cartItems().map(it => ({id: it.id, qty: it.qty}))));
         payload.set('proof', studentProof.files[0]);
+        payload.set('petsProof', petsProof.files[0]);
 
         try {
           btnSubmit.disabled = true;
@@ -1048,12 +1075,13 @@ ${
       });
 
       // ====== input listeners ======
-      [studentName, studentLevel, studentPoints, studentNote].forEach((el) => {
+      [studentName, studentLevel, studentPoints, petsPoints, studentNote].forEach((el) => {
         el.addEventListener("input", () => renderKPIs());
         el.addEventListener("change", () => renderKPIs());
       });
-      studentPoints.addEventListener('input', () => { studentProof.disabled = getStudentPoints() <= 0; });
+      studentPoints.addEventListener('input', () => { studentProof.disabled = studentPoints.value === ''; });
       studentProof.addEventListener('change', renderKPIs);
+      petsProof.addEventListener('change', renderKPIs);
 
       btnSave.addEventListener("click", save);
       btnLoad.addEventListener("click", load);

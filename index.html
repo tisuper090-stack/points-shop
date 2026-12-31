@@ -286,15 +286,15 @@
       dialog {
         border: 1px solid var(--line);
         border-radius: 16px;
-        background: linear-gradient(
-          180deg,
-          rgba(255, 255, 255, 0.1),
-          rgba(255, 255, 255, 0.05)
-        );
-        color: var(--text);
+        background: #ffffff;
+        color: #172033;
         width: min(720px, calc(100% - 24px));
         box-shadow: 0 20px 80px rgba(0, 0, 0, 0.45);
       }
+      dialog .note, dialog .small { color: #46546d; }
+      dialog .summary { background: #f3f6fb; border-color: #ccd5e2; color: #172033; font-size: 14px; overflow-wrap: anywhere; }
+      dialog .divider { background: #d9e0ea; }
+      dialog button.secondary { background: #e5ebf3; color: #172033; }
       dialog::backdrop {
         background: rgba(0, 0, 0, 0.55);
       }
@@ -392,9 +392,9 @@
             <div class="note">填写星星积分后上传，支持 JPG、PNG、WEBP，最大 5 MB。</div>
           </div>
           <div style="margin-top:12px">
-            <label for="petsProof">📱 上传 PETS STORY 星星积分截图：请拍下显示积分的画面</label>
+            <label for="petsProof">📱 PETS STORY 星星积分截图：填写积分后请上传</label>
             <input id="petsProof" type="file" accept="image/jpeg,image/png,image/webp" />
-            <div class="note">请上传清晰的截图，支持 JPG、PNG、WEBP，最大 5 MB。</div>
+            <div class="note">未填写 PETS STORY 积分可不上传；填写后请上传清晰截图。支持 JPG、PNG、WEBP，最大 5 MB。</div>
           </div>
 
           <div class="kpis">
@@ -474,6 +474,7 @@
         <div class="modal-body">
           <div class="note" id="confirmMeta"></div>
           <div class="divider"></div>
+          <p style="background:#fff4cf;color:#644a00;border:1px solid #e6c86e;border-radius:10px;padding:10px 12px;line-height:1.5">📸 温馨提醒：请先截图保存订单，日后领取礼物时可以对照核对哦！</p>
           <div class="summary" id="confirmSummary"></div>
           <div class="divider"></div>
           <div class="toolbar">
@@ -481,6 +482,15 @@
             <button class="secondary" value="cancel">返回修改</button>
           </div>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="successDialog" aria-labelledby="successTitle">
+      <form method="dialog">
+        <h3 id="successTitle">🎉 订单提交成功！</h3>
+        <p style="line-height:1.8">由于 MEMBERS DAY 的所有礼物都是预定（PRE-ORDER），处理时间大约需要 <strong>一个半月</strong>，恳请大家耐心等待～</p>
+        <p style="line-height:1.8">如有任何疑问，请寻找 <strong>MS SERENE</strong>。</p>
+        <button value="close">我知道了</button>
       </form>
     </dialog>
 
@@ -678,6 +688,7 @@
       const btnCopy = $("btnCopy");
 
       const dlg = $("dlg");
+      const successDialog = $("successDialog");
       const confirmMeta = $("confirmMeta");
       const confirmSummary = $("confirmSummary");
       const btnSubmit = $("btnSubmit");
@@ -739,8 +750,8 @@
         if (pts <= 0) return { ok: false, msg: "总积分需要大于 0。" };
         if (!studentProof.files.length) return {ok:false,msg:'请上传星星书最后一页的照片。'};
         if (studentProof.files[0].size > 5000000) return {ok:false,msg:'照片不能超过 5 MB。'};
-        if (!petsProof.files.length) return {ok:false,msg:'请上传 PETS STORY 星星积分截图。'};
-        if (petsProof.files[0].size > 5000000) return {ok:false,msg:'PETS STORY 截图不能超过 5 MB。'};
+        if (petsPoints.value !== '' && !petsProof.files.length) return {ok:false,msg:'填写 PETS STORY 积分后，请上传积分截图。'};
+        if (petsProof.files.length && petsProof.files[0].size > 5000000) return {ok:false,msg:'PETS STORY 截图不能超过 5 MB。'};
         return { ok: true };
       }
 
@@ -784,7 +795,7 @@
           <div style="display:flex; gap:12px; align-items:center">
            <img src="${p.img ? safeImg(p.img) : ""}"
      alt=""
-     style="width:56px;height:56px;border-radius:12px;object-fit:cover;border:1px solid var(--line);background:rgba(0,0,0,.2)"
+     style="width:96px;height:96px;border-radius:12px;object-fit:cover;border:1px solid var(--line);background:rgba(0,0,0,.2)"
      onerror="this.onerror=null; this.src='images/placeholder.png';">
 
 
@@ -927,7 +938,7 @@ ${
             name: studentName.value.trim(),
             level: studentLevel.value,
             points: Number(studentPoints.value),
-            petsPoints: Number(petsPoints.value),
+            petsPoints: petsPoints.value,
             note: studentNote.value.trim(),
           },
           cart: Array.from(state.cart.entries()),
@@ -948,7 +959,7 @@ ${
           studentName.value = payload.student?.name || "";
           studentLevel.value = payload.student?.level || LEVELS_2025[0];
           studentPoints.value = payload.student?.points ?? 0;
-          petsPoints.value = payload.student?.petsPoints ?? 0;
+          petsPoints.value = payload.student?.petsPoints ?? '';
           studentProof.disabled = studentPoints.value === '';
           studentNote.value = payload.student?.note || "";
           state.cart = new Map(payload.cart || []);
@@ -1048,11 +1059,11 @@ ${
         payload.set('form', studentLevel.value);
         payload.set('points', String(getStudentPoints()));
         payload.set('bookPoints', studentPoints.value);
-        payload.set('petsPoints', petsPoints.value || '0');
+        payload.set('petsPoints', petsPoints.value);
         payload.set('note', studentNote.value.trim());
         payload.set('items', JSON.stringify(cartItems().map(it => ({id: it.id, option: it.option, qty: it.qty}))));
         payload.set('proof', studentProof.files[0]);
-        payload.set('petsProof', petsProof.files[0]);
+        if (petsProof.files.length) payload.set('petsProof', petsProof.files[0]);
 
         try {
           btnSubmit.disabled = true;
@@ -1068,7 +1079,7 @@ ${
           state.lastOrderText = orderText;
           save();
           dlg.close();
-          showToast("✅ 提交成功，老师已收到兑换资料！");
+          successDialog.showModal();
           btnCopy.disabled = false;
 
           state.cart.clear();

@@ -711,10 +711,12 @@
 
       function cartItems() {
         const items = [];
-        for (const [id, qty] of state.cart.entries()) {
+        for (const [key, qty] of state.cart.entries()) {
+          let id=key, option='';
+          try { const parsed=JSON.parse(key); if(Array.isArray(parsed)) [id,option]=parsed; } catch {}
           const p = PRODUCTS.find((x) => x.id === id);
           if (!p) continue;
-          items.push({ ...p, qty, subtotal: p.cost * qty });
+          items.push({ ...p, cartKey:key, option, qty, subtotal: p.cost * qty });
         }
         return items;
       }
@@ -762,7 +764,18 @@
       function renderProducts() {
         productList.innerHTML = "";
         if (!PRODUCTS.length) productList.textContent = "礼物准备中，请稍后再来看看。";
+        const groups = new Map();
         PRODUCTS.forEach((p) => {
+          const category = p.category || '其他礼物';
+          if (!groups.has(category)) groups.set(category, []);
+          groups.get(category).push(p);
+        });
+        groups.forEach((group, category) => {
+          const heading = document.createElement('h3');
+          heading.textContent = category;
+          heading.style.cssText = 'grid-column: 1 / -1; margin: 14px 0 2px; font-size: 16px;';
+          productList.appendChild(heading);
+          group.forEach((p) => {
           const card = document.createElement("div");
           card.className = "prod";
 
@@ -781,7 +794,7 @@
                 <span><b>${money(p.cost)}</b> pts</span>
               </div> 
 ${
-  p.options
+  p.options && p.options.length
     ? `
   <select class="optionSelect" style="
     margin-top:6px;
@@ -793,7 +806,7 @@ ${
     color:var(--text);
   ">
     <option value="">请选择内容</option>
-    ${p.options.map((o) => `<option value="${o}">${o}</option>`).join("")}
+    ${p.options.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("")}
   </select>
 `
     : ""
@@ -823,6 +836,8 @@ ${
               return;
             }
 
+            const option = card.querySelector('.optionSelect')?.value || '';
+            if (p.options?.length && !option) { showToast('请选择礼物颜色或款式。'); return; }
             if (!canAdd(p.cost, v)) {
               showToast(
                 `积分不够：加入后会超出（剩余 ${money(
@@ -832,12 +847,14 @@ ${
               return;
             }
 
-            state.cart.set(p.id, (state.cart.get(p.id) || 0) + v);
+            const key = JSON.stringify([p.id,option]);
+            state.cart.set(key, (state.cart.get(key) || 0) + v);
             renderAll();
             showToast("已加入购物车 ✅");
           });
 
           productList.appendChild(card);
+          });
         });
       }
 
@@ -859,7 +876,7 @@ ${
           row.className = "cart-item";
           row.innerHTML = `
           <div class="left">
-            <div><b>${escapeHtml(it.name)}</b></div>
+            <div><b>${escapeHtml(it.name)}</b>${it.option ? `（${escapeHtml(it.option)}）` : ""}</div>
             <div class="small">单价：${money(it.cost)} pts｜数量：${money(
             it.qty
           )}</div>
@@ -870,7 +887,7 @@ ${
           </div>
         `;
           row.querySelector("button.remove").addEventListener("click", () => {
-            state.cart.delete(it.id);
+            state.cart.delete(it.cartKey);
             renderAll();
             showToast("已移除 🧹");
           });
@@ -982,7 +999,7 @@ ${
         lines.push("【商品】");
         items.forEach((it, idx) => {
           lines.push(
-            `${idx + 1}. ${it.name}  x${it.qty}  = ${it.subtotal} pts`
+            `${idx + 1}. ${it.name}${it.option ? `（${it.option}）` : ""}  x${it.qty}  = ${it.subtotal} pts`
           );
         });
         lines.push("");
@@ -1033,7 +1050,7 @@ ${
         payload.set('bookPoints', studentPoints.value);
         payload.set('petsPoints', petsPoints.value || '0');
         payload.set('note', studentNote.value.trim());
-        payload.set('items', JSON.stringify(cartItems().map(it => ({id: it.id, qty: it.qty}))));
+        payload.set('items', JSON.stringify(cartItems().map(it => ({id: it.id, option: it.option, qty: it.qty}))));
         payload.set('proof', studentProof.files[0]);
         payload.set('petsProof', petsProof.files[0]);
 
@@ -1092,7 +1109,11 @@ ${
       renderProducts();
       renderAll();
       fetch(API_URL + '/api/shop/products').then(r => {if (!r.ok) throw Error('礼物读取失败'); return r.json()}).then(items => {
-        PRODUCTS.push(...items.map(p => ({id:p.id,name:p.name,cost:p.points,img:API_URL+'/api/shop/image?id='+encodeURIComponent(p.id)})));
+        PRODUCTS.push(...items.map(p => {
+          const match = p.name.match(/^(.+?)\s*[-－—]\s*(.+)$/);
+          let options=[]; try { options=JSON.parse(p.options || '[]'); if(!Array.isArray(options)) options=[]; } catch {}
+          return {id:p.id,options,category:match ? match[1].trim() : '其他礼物',name:match ? match[2].trim() : p.name,cost:p.points,img:API_URL+'/api/shop/image?id='+encodeURIComponent(p.id)};
+        }));
         renderProducts(); renderAll();
       }).catch(() => { productList.textContent = '礼物暂时无法读取，请稍后刷新页面。'; });
     </script>

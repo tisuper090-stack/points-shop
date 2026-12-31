@@ -183,16 +183,11 @@
         padding: 6px 10px;
         border-radius: 999px;
       }
-      .products {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 10px;
-      }
-      @media (max-width: 520px) {
-        .products {
-          grid-template-columns: 1fr;
-        }
-      }
+      .products { display: grid; gap: 10px; }
+      .category-products { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      @media (max-width: 520px) { .category-products { grid-template-columns: 1fr; } }
+      #categorySelect { font-size: 16px; margin: 5px 0 12px; }
+      #categorySelect option { color: #172033; background: white; }
       .prod {
         border: 1px solid var(--line);
         border-radius: 14px;
@@ -422,9 +417,11 @@
 
           <div class="section-title">
             <h2>🛍️ 兑换商品选项</h2>
-            <span class="pill" id="prodHint">点“加入购物车”</span>
+            <span class="pill" id="prodHint">选择主题查看礼物</span>
           </div>
 
+          <label for="categorySelect" style="font-size:14px">🎁 选择礼物主题</label>
+          <select id="categorySelect" aria-label="选择礼物主题"><option value="">请选择主题</option></select>
           <div class="products" id="productList"></div>
 
           <p class="note" style="margin-top: 12px">
@@ -678,6 +675,7 @@
       const kpiRemaining = $("kpiRemaining");
 
       const productList = $("productList");
+      const categorySelect = $("categorySelect");
       const cartEl = $("cart");
       const cartCount = $("cartCount");
 
@@ -774,18 +772,23 @@
 
       function renderProducts() {
         productList.innerHTML = "";
-        if (!PRODUCTS.length) productList.textContent = "礼物准备中，请稍后再来看看。";
+        if (!PRODUCTS.length) { productList.textContent = "礼物准备中，请稍后再来看看。"; return; }
         const groups = new Map();
         PRODUCTS.forEach((p) => {
           const category = p.category || '其他礼物';
           if (!groups.has(category)) groups.set(category, []);
           groups.get(category).push(p);
         });
+        const selected = categorySelect.value;
+        categorySelect.replaceChildren(new Option('请选择主题', ''));
+        groups.forEach((group, category) => categorySelect.add(new Option(category + ' · ' + group.length + ' 件礼物', category)));
+        categorySelect.value = groups.has(selected) ? selected : '';
+        if (!categorySelect.value) { productList.textContent = '请先选择主题，看看有哪些礼物吧 🎁'; return; }
         groups.forEach((group, category) => {
-          const heading = document.createElement('h3');
-          heading.textContent = category;
-          heading.style.cssText = 'grid-column: 1 / -1; margin: 14px 0 2px; font-size: 16px;';
-          productList.appendChild(heading);
+          if (category !== categorySelect.value) return;
+          const list = document.createElement('div');
+          list.className = 'category-products';
+          productList.appendChild(list);
           group.forEach((p) => {
           const card = document.createElement("div");
           card.className = "prod";
@@ -864,7 +867,7 @@ ${
             showToast("已加入购物车 ✅");
           });
 
-          productList.appendChild(card);
+          list.appendChild(card);
           });
         });
       }
@@ -1114,6 +1117,8 @@ ${
       btnSave.addEventListener("click", save);
       btnLoad.addEventListener("click", load);
       btnReset.addEventListener("click", resetAll);
+
+      categorySelect.addEventListener("change", renderProducts);
 
       // ====== init ======
       renderLevels();
